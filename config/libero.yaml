@@ -1,0 +1,145 @@
+# pusht real
+dataset_name: &dataset_name libero
+# resnet_base resnet_sf dinov2 r3m
+image_encoder: &image_encoder resnet_base
+# unet transformer
+noise_model: &noise_model unet
+
+train_visual_encoder: True
+
+seed: 1000
+epochs: 500
+eval_interval: 10
+save_interval: 10
+batch_size: &batch_size 64
+
+pred_horizon: &pred_horizon 16
+obs_horizon: &obs_horizon 2
+action_horizon: &action_horizon 8
+action_dim: &action_dim 10
+prop_dim: &prop_dim 9
+emb_dim: &emb_dim 256
+
+# parameter
+copy_code: True
+save_path: "./output"
+save_train_model: True
+save_eval_model: False
+device: cuda:0
+
+# 是否加载训练好的模型
+load_pretrained_model: False
+pretrained_model_path: ''
+
+#robot
+dataset:
+  dataset_name: *dataset_name
+  image_encoder: *image_encoder
+  noise_model: *noise_model
+  # Dataset
+  path: "/home/Chen/Workspace/Dataset/libero_100/"
+  pred_horizon: *pred_horizon
+  obs_horizon: *obs_horizon
+  action_horizon: *action_horizon
+  #  task_name: &task_name "KITCHEN_SCENE3_turn_on_the_stove_and_put_the_moka_pot_on_it_demo.hdf5"
+  #  task_name: &task_name "KITCHEN_SCENE4_put_the_black_bowl_in_the_bottom_drawer_of_the_cabinet_and_close_it_demo.hdf5"
+  #  task_name: &task_name "KITCHEN_SCENE6_put_the_yellow_and_white_mug_in_the_microwave_and_close_it_demo.hdf5"
+  #  task_name: &task_name "KITCHEN_SCENE8_put_both_moka_pots_on_the_stove_demo.hdf5"
+  #  task_name: &task_name "LIVING_ROOM_SCENE1_put_both_the_alphabet_soup_and_the_cream_cheese_box_in_the_basket_demo.hdf5"
+  task_name: &task_name "LIVING_ROOM_SCENE2_put_both_the_alphabet_soup_and_the_tomato_sauce_in_the_basket_demo.hdf5"
+  #  task_name: &task_name "LIVING_ROOM_SCENE2_put_both_the_cream_cheese_box_and_the_butter_in_the_basket_demo.hdf5"
+  #  task_name: &task_name "LIVING_ROOM_SCENE5_put_the_white_mug_on_the_left_plate_and_put_the_yellow_and_white_mug_on_the_right_plate_demo.hdf5"
+  #  task_name: &task_name "LIVING_ROOM_SCENE6_put_the_white_mug_on_the_plate_and_put_the_chocolate_pudding_to_the_right_of_the_plate_demo.hdf5"
+  #  task_name: &task_name "STUDY_SCENE1_pick_up_the_book_and_place_it_in_the_back_compartment_of_the_caddy_demo.hdf5"
+  task_type: "libero_10"
+  camera_nums: 2
+  use_cache: True
+  episode_num: 0
+  camera_names: [ 'agentview_rgb', 'eye_in_hand_rgb' ]
+  use_randcrop: True,
+  randcrop_parameter: [ 12, 116, 12, 116 ]
+  # DataLoader
+  train_ratio: 0.95
+  batch_size: *batch_size
+
+image:
+  dataset_name: *dataset_name
+  image_encoder: *image_encoder
+  noise_model: *noise_model
+  task_name: *task_name
+
+align_encoder:
+  output_type: 'diff'        #'diff' 'mlp' 'steer' 'weight'
+  model_type: 'trans'        # 'trans' 'mlp'
+  dropout: 0.2
+  num_layers: 4
+  loss_weight: 0.1
+  output_weight: 0.1          # weight输出的时候有效
+  prop_dim: *prop_dim
+  action_dim: *action_dim
+  obs_horizon: *obs_horizon
+  pred_horizon: *pred_horizon
+  hidden_dim: 512
+  # TransformerEncoderLayer 参数
+  nhead: 8
+  dim_feedforward: 2048
+  layer_norm_eps: 1.0e-5
+  norm_first: True
+  # 状态头与动作头的 loss 配置
+  prop_loss_type: 'l1'       # 'l1' or 'l2'
+  prop_use_energy: False     # True: EnergyMLP, False: 普通回归头
+  action_loss_type: 'l1'     # 'l1' or 'l2'
+  action_use_energy: True    # True: EnergyMLP, False: 普通回归头
+  # EnergyMLP 参数（动作头 / 使用 energy 的状态头）
+  energy_noise_dim: 64
+  energy_depth: 3
+  energy_expand: 2
+
+fusion:
+  num_layers: 4
+  nhead: 8
+  dim_feedforward: 2048
+  dropout: 0.2
+  layer_norm_eps: 1.0e-5
+  norm_first: True
+
+noise:
+  dataset_name: *dataset_name
+  image_encoder: *image_encoder
+  noise_model: *noise_model
+  # nodel
+  pred_horizon: *pred_horizon
+  obs_horizon: *obs_horizon
+  action_horizon: *action_horizon
+  action_dim: *action_dim
+  prop_dim: *prop_dim
+  emb_dim: *emb_dim
+  unet:
+    diffusion_step_embed_dim: *emb_dim
+    down_dims: [ 256,512,1024 ]
+    kernel_size: 5
+    n_groups: 8
+    cond_predict_scale: True
+  transformer:
+    n_layer: 4
+    n_head: 8
+    n_cond_layers: 0
+    n_emb: *emb_dim
+    p_drop_emb: 0.0
+    p_drop_attn: 0.3
+    causal_attn: True
+    time_as_cond: True
+    obs_as_cond: True
+
+optimizer:
+  lr: !!float 1e-4
+  weight_decay: !!float 1e-6
+
+lr_scheduler:
+  name: "cosine"
+  num_warmup_steps: 500
+
+noise_scheduler:
+  name: DDPM
+  num_train_timesteps: 100
+  num_inference_steps: 20
